@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>砂金总监的私人终端</title>
+<style>
+  :root {
+    --bg-color: #eef2f5;
+    --msg-left: #ffffff;
+    --msg-right: #d2e3f3;
+    --text-color: #444444;
+    --header-bg: rgba(238, 242, 245, 0.9);
+    --border-color: #dcdcdc;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'PingFang SC', 'Microsoft YaHei', sans-serif; -webkit-tap-highlight-color: transparent; }
+
+  body, html { 
+    height: 100%; 
+    width: 100%; 
+    background: #1a1a1a; 
+    overflow: hidden; 
+    display: flex; 
+    justify-content: center; 
+    align-items: center;
+  }
+
+  /* 手机容器：适配移动端全屏 */
+  .phone-container {
+    width: 100%;
+    max-width: 500px; /* PC预览时不至于过宽 */
+    height: 100dvh; /* 适配移动端动态视口 */
+    background-color: var(--bg-color);
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    background-size: cover;
+    background-position: center;
+    box-shadow: 0 0 20px rgba(0,0,0,0.5);
+  }
+
+  .watermark { position: absolute; bottom: 80px; width: 100%; text-align: center; font-size: 10px; color: rgba(0,0,0,0.1); pointer-events: none; z-index: 0; }
+
+  /* 头部 */
+  .chat-header {
+    height: 60px;
+    background-color: var(--header-bg);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 15px;
+    border-bottom: 1px solid var(--border-color);
+    z-index: 10;
+    backdrop-filter: blur(10px);
+  }
+
+  .header-title { color: var(--text-color); font-weight: 600; font-size: 17px; }
+
+  /* 图标 */
+  .icon-btn { cursor: pointer; width: 32px; height: 32px; display: flex; justify-content: center; align-items: center; }
+  .icon-calendar { width: 18px; height: 16px; border: 2px solid var(--text-color); border-radius: 2px; position: relative; }
+  .icon-calendar::before { content: ''; position: absolute; top: -4px; left: 2px; width: 2px; height: 3px; background: var(--text-color); box-shadow: 8px 0 0 var(--text-color); }
+  .icon-more { display: flex; gap: 3px; }
+  .icon-more span { width: 4px; height: 4px; background-color: var(--text-color); border-radius: 50%; }
+
+  /* 聊天区域 */
+  .chat-body {
+    flex: 1; 
+    padding: 15px 10px; 
+    overflow-y: auto; 
+    display: flex; 
+    flex-direction: column; 
+    gap: 12px; 
+    scroll-behavior: smooth;
+    position: relative; 
+    z-index: 1;
+    -webkit-overflow-scrolling: touch;
+  }
+  
+  .chat-body::-webkit-scrollbar { width: 0px; }
+
+  .msg-row { display: flex; width: 100%; align-items: flex-start; gap: 10px; animation: fadeIn 0.3s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+  
+  .msg-left { justify-content: flex-start; }
+  .msg-right { justify-content: flex-end; }
+
+  .avatar { width: 42px; height: 42px; border-radius: 10px; object-fit: cover; background-color: #ccc; border: 1px solid rgba(0,0,0,0.05); }
+
+  .bubble {
+    max-width: 70%; 
+    padding: 10px 14px; 
+    border-radius: 15px; 
+    font-size: 15px; 
+    line-height: 1.5; 
+    color: var(--text-color);
+    word-break: break-word; 
+    position: relative; 
+    box-shadow: 0 2px 5px rgba(0,0,0,0.03);
+  }
+  .msg-left .bubble { background-color: var(--msg-left); border-top-left-radius: 4px; }
+  .msg-right .bubble { background-color: var(--msg-right); border-top-right-radius: 4px; }
+
+  .timestamp { text-align: center; font-size: 12px; color: #999; margin: 15px 0 5px; font-weight: 300; }
+
+  /* 底部操作区 */
+  .chat-footer {
+    padding: 10px 15px calc(10px + env(safe-area-inset-bottom)); /* 适配刘海屏底部 */
+    background-color: var(--header-bg);
+    border-top: 1px solid var(--border-color);
+    backdrop-filter: blur(10px);
+    z-index: 10;
+  }
+
+  .options-container { display: none; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+  .option-btn { 
+    background: #fff; 
+    border: 1px solid var(--border-color); 
+    padding: 12px; 
+    border-radius: 12px; 
+    color: var(--text-color); 
+    font-size: 14px; 
+    text-align: center; 
+    box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+    transition: active 0.1s;
+  }
+  .option-btn:active { background: #f0f0f0; transform: scale(0.98); }
+
+  .input-fake { 
+    width: 100%; 
+    height: 40px; 
+    background: #fff; 
+    border-radius: 20px; 
+    display: flex; 
+    align-items: center; 
+    padding: 0 18px; 
+    color: #bbb; 
+    font-size: 14px;
+    border: 1px solid var(--border-color);
+  }
+
+  /* 模态窗 */
+  .modal {
+    position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.4);
+    z-index: 100; display: none; justify-content: center; align-items: flex-end;
+  }
+  .modal-content {
+    background: #fff; border-radius: 25px 25px 0 0; width: 100%; max-height: 70%; padding: 25px 20px;
+    display: flex; flex-direction: column; gap: 15px; overflow-y: auto;
+    animation: slideUp 0.3s ease-out;
+  }
+  @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+
+  .date-item { padding: 15px; background: #f8f9fa; border-radius: 12px; text-align: center; font-size: 15px; color: #333; }
+
+  /* 心声框 */
+  .thought-box {
+    position: absolute; background: rgba(255,255,255,0.98); padding: 15px; border-radius: 15px; 
+    box-shadow: 0 10px 25px rgba(0,0,0,0.15); font-size: 14px; color: #555; width: 80%; 
+    left: 10%; z-index: 50; display: none; font-style: italic; border: 1px solid #eee;
+    animation: popIn 0.3s cubic-bezier(0.17, 0.89, 0.32, 1.28);
+  }
+  @keyframes popIn { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: scale(1); } }
+
+  .avatar-upload, .bg-upload { display: none; }
+  .bg-click-layer { position: absolute; top: 60px; left: 0; width: 100%; height: 70%; z-index: 0; }
+</style>
+</head>
+<body>
+
+<div class="phone-container" id="phoneContainer">
+  <div class="watermark">IPC Confidential | Aventurine</div>
+  
+  <input type="file" id="globalBgUpload" class="bg-upload" accept="image/*">
+  <div class="bg-click-layer" id="bgClickLayer"></div>
+
+  <div class="chat-header">
+    <div class="icon-btn" onclick="openModal('calendarModal')"><div class="icon-calendar"></div></div>
+    <div class="header-title">砂金总监</div>
+    <div class="icon-btn" onclick="openModal('themeModal')"><div class="icon-more"><span></span><span></span><span></span></div></div>
+  </div>
+
+  <div class="chat-body" id="chatBody"></div>
+
+  <div class="chat-footer">
+    <div class="options-container" id="optionsContainer"></div>
+    <div class="input-fake" id="inputFake">点击上方菜单选择记录...</div>
+  </div>
+
+  <div class="modal" id="calendarModal" onclick="closeModal('calendarModal')">
+    <div class="modal-content" onclick="event.stopPropagation()">
+      <h3 style="text-align:center; margin-bottom: 10px;">阶段回顾</h3>
+      <div class="date-item" onclick="loadHistory(1)">📂 刚认识 </div>
+      <div class="date-item" onclick="loadHistory(2)">☕ 熟悉后 </div>
+      <div class="date-item" onclick="loadHistory(3)">🍷 暧昧中</div>
+      <div class="date-item" onclick="loadHistory(4)">💍 刚在一起 </div>
+      <div class="date-item" style="background:#e3f2fd; color:#1976d2;" onclick="startCurrentInteractive()">✨ 进入现在对话</div>
+    </div>
+  </div>
+
+  <div class="modal" id="themeModal" onclick="closeModal('themeModal')">
+    <div class="modal-content" onclick="event.stopPropagation()">
+      <h3 style="text-align:center; margin-bottom: 10px;">界面设置</h3>
+      <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap: 15px; padding: 10px;">
+        <div style="width:45px;height:45px;border-radius:50%;background:#eef2f5;border:2px solid #ddd;" onclick="setTheme('#eef2f5','#ffffff','#d2e3f3','#444')"></div>
+        <div style="width:45px;height:45px;border-radius:50%;background:#faeaec;border:2px solid #ddd;" onclick="setTheme('#faeaec','#ffffff','#f3d2d8','#444')"></div>
+        <div style="width:45px;height:45px;border-radius:50%;background:#222;border:2px solid #444;" onclick="setTheme('#222','#333','#444','#eee')"></div>
+        <div style="width:45px;height:45px;border-radius:50%;background:#ddd;border:2px dashed #999;display:flex;align-items:center;justify-content:center;" onclick="document.getElementById('globalBgUpload').click()">🖼️</div>
+      </div>
+      <p style="text-align:center; font-size:12px; color:#999;">点击头像可更换角色照片</p>
+    </div>
+  </div>
+
+  <div class="thought-box" id="thoughtBox"></div>
+  <input type="file" id="charAvatarInput" class="avatar-upload" accept="image/*">
+  <input type="file" id="userAvatarInput" class="avatar-upload" accept="image/*">
+</div>
+
+<script>
+  let charAvatarSrc = 'https://picui.ogmua.cn/s1/2026/03/31/69cbc27d02f62.webp';
+  let userAvatarSrc = 'https://picui.ogmua.cn/s1/2026/03/31/69cbc27cc2655.webp';
+
+  const historyData = {
+    1: [{r:'user',m:'砂金总监，您要的入职材料我已经提交了。'},{r:'char',m:'嗯，效率不错。希望你以后也能保持这个速度。',t:'那时候只觉得是个听话的下属，丝毫没预料到未来会把你放在心尖上。'},{r:'user',m:'收到。另外财务那边需要您签字。'},{r:'char',m:'放我桌上，出去记得关门。',t:'那时的我戒备心很重，不愿有人入侵我的领地。'}],
+    2: [{r:'char',m:'昨天的方案做得漂亮，奖金是你应得的。',t:'我开始欣赏你的聪明，那种在夹缝中依然冷静的态度。'},{r:'user',m:'谢谢总监。'},{r:'char',m:'下了班不用叫总监。晚上聚餐，你得来。',t:'其实聚餐只是借口，我只是觉得你在人群里安静的样子很特别。'}],
+    3: [{r:'char',m:'今天那套衣服很衬你。',t:'我毫不掩饰自己的目光，那件衣服很美，但不如穿它的人。'},{r:'user',m:'总监，现在是工作时间。'},{r:'char',m:'所以呢？夸赞优秀的下属有助于提升效率。',t:'我喜欢看你一本正经反驳的样子，太有趣了。'}],
+    4: [{r:'char',m:'早上好，亲爱的下属。还是说，该叫别的了？',t:'确认关系的第一天，我迫不及待想让全世界都知道。'},{r:'user',m:'在公司低调点。'},{r:'char',m:'好吧，中午来我办公室，百叶窗我会拉上。',t:'既然不能公开，那就只能在私下里加倍索取了。'}]
+  };
+
+  let interactiveStep = 0;
+  const interactiveData = [
+    { c: '我刚刚看你在翻以前的聊天记录。怎么，突然开始怀旧了？', opts: [{ text: '你以前真的好装啊！', next: 1 }, { text: '只是看看某人以前那副虚伪嘴脸。', next: 1 }] },
+    { c: '装？那叫专业的职场素养。哪像某人，那时候一口一个“您”，生分得很。', opts: [{ text: '那是被你吓的好吗！', next: 2 }, { text: '是谁后来死皮赖脸拉我吃饭的？', next: 2 }] },
+    { c: '不拿绩效威胁你，你怎么会听话？反正最后你还是和我在一起了', opts: [{ text: '你那是诈骗！', next: 3 }, { text: '赌徒本性。', next: 3 }] },
+    { c: '我爱你', opts: [] }
+  ];
+
+  const chatBody = document.getElementById('chatBody');
+  const optionsContainer = document.getElementById('optionsContainer');
+  const inputFake = document.getElementById('inputFake');
+  const thoughtBox = document.getElementById('thoughtBox');
+
+  function createMsgRow(type, msg, thought = null) {
+    const row = document.createElement('div');
+    row.className = 'msg-row ' + (type === 'char' ? 'msg-left' : 'msg-right');
+    
+    const avatar = document.createElement('img');
+    avatar.className = 'avatar';
+    avatar.src = type === 'char' ? charAvatarSrc : userAvatarSrc;
+    avatar.onclick = (e) => {
+      e.stopPropagation();
+      document.getElementById(type === 'char' ? 'charAvatarInput' : 'userAvatarInput').click();
+    };
+
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    bubble.innerText = msg;
+
+    if (type === 'char' && thought) {
+      bubble.onclick = (e) => { e.stopPropagation(); showThought(bubble, thought); };
+    }
+
+    if (type === 'char') { row.append(avatar, bubble); }
+    else { row.append(bubble, avatar); }
+    return row;
+  }
+
+  function showThought(el, text) {
+    thoughtBox.innerText = text;
+    thoughtBox.style.display = 'block';
+    const rect = el.getBoundingClientRect();
+    thoughtBox.style.top = (el.offsetTop + el.offsetHeight + 10) + 'px';
+    setTimeout(() => { thoughtBox.style.display = 'none'; }, 4000);
+  }
+
+  function loadHistory(stage) {
+    closeModal('calendarModal');
+    chatBody.innerHTML = '';
+    optionsContainer.style.display = 'none';
+    inputFake.style.display = 'flex';
+    inputFake.innerText = '历史记录模式 - 点击消息看心声';
+    
+    const div = document.createElement('div');
+    div.className = 'timestamp';
+    div.innerText = '—— 往事回顾 ——';
+    chatBody.appendChild(div);
+    
+    historyData[stage].forEach(item => chatBody.appendChild(createMsgRow(item.r, item.m, item.t)));
+    chatBody.scrollTop = chatBody.scrollHeight;
+  }
+
+  function startCurrentInteractive() {
+    closeModal('calendarModal');
+    chatBody.innerHTML = '<div class="timestamp">—— 现在 ——</div>';
+    interactiveStep = 0;
+    inputFake.style.display = 'none';
+    optionsContainer.style.display = 'flex';
+    
+    const step = interactiveData[0];
+    chatBody.appendChild(createMsgRow('char', step.c));
+    renderOptions(step.opts);
+  }
+
+  function renderOptions(opts) {
+    optionsContainer.innerHTML = '';
+    if (!opts.length) {
+      inputFake.style.display = 'flex';
+      inputFake.innerText = '对话已结束';
+      optionsContainer.style.display = 'none';
+      return;
+    }
+    opts.forEach(opt => {
+      const btn = document.createElement('div');
+      btn.className = 'option-btn';
+      btn.innerText = opt.text;
+      btn.onclick = () => {
+        chatBody.appendChild(createMsgRow('user', opt.text));
+        optionsContainer.innerHTML = '';
+        chatBody.scrollTop = chatBody.scrollHeight;
+        setTimeout(() => {
+          const next = interactiveData[opt.next];
+          if(next) {
+            chatBody.appendChild(createMsgRow('char', next.c));
+            renderOptions(next.opts);
+            chatBody.scrollTop = chatBody.scrollHeight;
+          }
+        }, 800);
+      };
+      optionsContainer.appendChild(btn);
+    });
+  }
+
+  function openModal(id) { document.getElementById(id).style.display = 'flex'; }
+  function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+  
+  function setTheme(bg, mLeft, mRight, txt) {
+    document.documentElement.style.setProperty('--bg-color', bg);
+    document.documentElement.style.setProperty('--msg-left', mLeft);
+    document.documentElement.style.setProperty('--msg-right', mRight);
+    document.documentElement.style.setProperty('--text-color', txt);
+    document.getElementById('phoneContainer').style.backgroundImage = 'none';
+  }
+
+  // 这里的上传逻辑保持不变，确保预览
+  document.getElementById('globalBgUpload').addEventListener('change', function(e) {
+    const reader = new FileReader();
+    reader.onload = (evt) => document.getElementById('phoneContainer').style.backgroundImage = `url(${evt.target.result})`;
+    reader.readAsDataURL(e.target.files[0]);
+  });
+
+  window.onload = () => loadHistory(1);
+</script>
+</body>
+</html>
